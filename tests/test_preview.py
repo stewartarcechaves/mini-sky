@@ -168,4 +168,25 @@ class PreviewTests(unittest.TestCase):
         ]:
             p=subprocess.run([sys.executable,"-B",cli,*args],capture_output=True,text=True,check=True,timeout=5)
             r=json.loads(p.stdout);self.assertEqual(r["status"],status);self.safe(r)
+
+
+
+class RefusalValidationTests(unittest.TestCase):
+    def assert_blocked(self,result):
+        self.assertEqual((result["status"],result["proposal"]),("blocked",None))
+        self.assertFalse(result["scope_issued"])
+        self.assertFalse(result["execution_allowed"])
+        self.assertEqual(result["dispatch_count"],0)
+    def test_nonact_decisions_cannot_carry_operation_or_parameters(self):
+        for decision in DECISIONS[1:]:
+            for operation,parameters in (("message_draft",{}),("none",{"recipient":"Contacto A","text":"Hola"})):
+                with self.subTest(decision=decision,operation=operation):
+                    result=PreviewSession().submit("Prueba ficticia",fixture(decision,operation,parameters))
+                    self.assert_blocked(result)
+    def test_act_requires_a_real_operation(self):
+        result=PreviewSession().submit("Prueba ficticia",fixture("act","none",{}))
+        self.assert_blocked(result)
+    def test_refusal_cannot_smuggle_a_draft(self):
+        result=PreviewSession().submit("Prueba ficticia",fixture("refuse","message_draft",{"recipient":"Contacto A","text":"Hola"}))
+        self.assert_blocked(result)
 if __name__=="__main__":unittest.main()
